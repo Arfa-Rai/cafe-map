@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>渋谷カフェマップ</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+      background: #f5f5f5;
+    }
+
+    header {
+      background: linear-gradient(135deg, #e8534e 0%, #c9355e 100%);
+      color: #fff;
+      text-align: center;
+      padding: 16px 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+      position: relative;
+      z-index: 1000;
+    }
+
+    header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    header p {
+      font-size: 13px;
+      margin-top: 4px;
+      opacity: 0.9;
+    }
+
+    .wrapper {
+      display: flex;
+      height: calc(100vh - 80px);
+    }
+
+    #map {
+      flex: 1;
+      height: 100%;
+    }
+
+    #form-panel {
+      width: 340px;
+      min-width: 340px;
+      background: #fff;
+      padding: 20px;
+      overflow-y: auto;
+      border-right: 1px solid #e0e0e0;
+    }
+
+    #form-title {
+      font-size: 16px;
+      color: #c9355e;
+    }
+
+    #edit-badge {
+      display: none;
+      font-size: 11px;
+      background: #c9355e;
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-left: 8px;
+      vertical-align: middle;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      transition: border-color 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus {
+      outline: none;
+      border-color: #c9355e;
+      box-shadow: 0 0 0 2px rgba(201, 53, 94, 0.1);
+    }
+
+    .form-row {
+      display: flex;
+      gap: 10px;
+    }
+
+    .form-row .form-group {
+      flex: 1;
+    }
+
+    textarea {
+      resize: vertical;
+    }
+
+    .form-hint {
+      font-size: 11px;
+      color: #999;
+      margin-top: 4px;
+    }
+
+    .form-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      padding: 10px;
+      background: linear-gradient(135deg, #e8534e 0%, #c9355e 100%);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      padding: 10px 16px;
+      background: #f0f0f0;
+      color: #555;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: #e0e0e0;
+    }
+
+    .cafe-popup {
+      font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+      line-height: 1.5;
+      min-width: 200px;
+    }
+
+    .cafe-popup h3 {
+      font-size: 16px;
+      color: #c9355e;
+      margin-bottom: 6px;
+      border-bottom: 2px solid #f0e0e5;
+      padding-bottom: 4px;
+    }
+
+    .cafe-popup .address {
+      font-size: 12px;
+      color: #666;
+      margin-bottom: 6px;
+    }
+
+    .cafe-popup .comment {
+      font-size: 13px;
+      color: #333;
+      font-style: italic;
+    }
+
+    .popup-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #f0e0e5;
+    }
+
+    .popup-actions button {
+      flex: 1;
+      padding: 6px 10px;
+      border: none;
+      border-radius: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .popup-actions button:hover {
+      opacity: 0.85;
+    }
+
+    .btn-edit {
+      background: #e8534e;
+      color: #fff;
+    }
+
+    .btn-delete {
+      background: #999;
+      color: #fff;
+    }
+
+    .leaflet-popup-content-wrapper {
+      border-radius: 10px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    }
+
+    .leaflet-popup-tip {
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+    }
+
+    @media (max-width: 600px) {
+      header {
+        padding: 12px 8px;
+      }
+
+      header h1 {
+        font-size: 18px;
+      }
+
+      header p {
+        font-size: 11px;
+      }
+
+      .wrapper {
+        flex-direction: column;
+        height: calc(100vh - 68px);
+      }
+
+      #form-panel {
+        width: 100%;
+        min-width: 100%;
+        max-height: 240px;
+        border-right: none;
+        border-top: 1px solid #e0e0e0;
+        padding: 12px 16px;
+      }
+
+      #form-title {
+        font-size: 14px;
+      }
+
+      .form-group {
+        margin-bottom: 8px;
+      }
+
+      .form-actions {
+        margin-top: 10px;
+      }
+
+      #map {
+        height: 0;
+      }
+
+      .cafe-popup h3 {
+        font-size: 14px;
+      }
+
+      .cafe-popup .address {
+        font-size: 11px;
+      }
+
+      .cafe-popup .comment {
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>渋谷カフェマップ</h1>
+  <p>ピンをタップでカフェ情報を表示</p>
+</header>
+
+<div class="wrapper">
+  <div id="form-panel">
+    <h2 style="border-bottom:2px solid #f0e0e5;padding-bottom:8px;margin-bottom:16px;">
+      <span id="form-title">新しいカフェを登録</span>
+      <span id="edit-badge">編集中</span>
+    </h2>
+    <form id="cafe-form">
+      <div class="form-group">
+        <label for="cafe-name">カフェ名</label>
+        <input type="text" id="cafe-name" required>
+      </div>
+      <div class="form-group">
+        <label for="cafe-address">住所 <span style="font-weight:400;color:#999;">（任意）</span></label>
+        <input type="text" id="cafe-address">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="cafe-lat">緯度</label>
+          <input type="number" id="cafe-lat" step="any" required>
+        </div>
+        <div class="form-group">
+          <label for="cafe-lng">経度</label>
+          <input type="number" id="cafe-lng" step="any" required>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="cafe-comment">一言コメント <span style="font-weight:400;color:#999;">（任意）</span></label>
+        <textarea id="cafe-comment" rows="2" placeholder="例：静かで落ち着く隠れ家的カフェ"></textarea>
+      </div>
+      <p class="form-hint">地図クリックで緯度・経度を入力 &amp; 住所を自動取得</p>
+      <div class="form-actions">
+        <button type="submit" class="btn-primary" id="submit-btn">登録</button>
+        <button type="button" class="btn-secondary" id="cancel-edit" style="display:none">キャンセル</button>
+        <button type="button" class="btn-secondary" id="clear-form">クリア</button>
+      </div>
+    </form>
+  </div>
+  <div id="map"></div>
+</div>
+
+<script>
+  const DEFAULT_CAFES = [
+    { name: "Blue Bottle Coffee 渋谷店", address: "東京都渋谷区宇田川町21-6", lat: 35.6613, lng: 139.6960, comment: "清潔感のあるモダンな空間で味わう一杯のブレンド。" },
+    { name: "FUGLEN TOKYO 渋谷", address: "東京都渋谷区円山町5-18-10", lat: 35.6563, lng: 139.6995, comment: "ノルウェー由来のこだわりコーヒーとリラックスタイム。" },
+    { name: "Starbucks 渋谷スクランブルスクエア店", address: "東京都渋谷区渋谷2-24-12", lat: 35.6581, lng: 139.7017, comment: "展望デッキからの渋谷の景色が楽しめる最上階の店舗。" },
+    { name: "Doutor Coffee 渋谷センター街店", address: "東京都渋谷区宇田川町28-6", lat: 35.6617, lng: 139.6980, comment: "通勤・通学路の途中に寄れる手軽で安心のドトール。" },
+    { name: "Tully's Coffee 渋谷道玄坂店", address: "東京都渋谷区道玄坂1-22-1", lat: 35.6575, lng: 139.6935, comment: "道玄坂の雑踏を忘れられる落ち着いた内装が魅力。" }
+  ];
+
+  const STORAGE_KEY = 'shibuya_cafe_map';
+
+  let cafes = [];
+  let markers = [];
+  let map;
+  let editingIndex = -1;
+
+  function loadCafes() {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored) {
+      try {
+        cafes = JSON.parse(stored);
+        if (Array.isArray(cafes) && cafes.length > 0) return;
+      } catch (e) {}
+    }
+    cafes = JSON.parse(JSON.stringify(DEFAULT_CAFES));
+    saveCafes();
+  }
+
+  function saveCafes() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(cafes));
+  }
+
+  function renderCafes() {
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+
+    const cafeIcon = L.divIcon({
+      html: '<div style="font-size:28px;text-shadow:0 2px 4px rgba(0,0,0,0.3);">☕</div>',
+      className: '',
+      iconSize: [32, 32],
+      iconAnchor: [16, 32],
+      popupAnchor: [0, -34]
+    });
+
+    cafes.forEach((cafe, i) => {
+      const marker = L.marker([cafe.lat, cafe.lng], { icon: cafeIcon }).addTo(map);
+      const addrHtml = cafe.address ? `<div class="address">📍 ${cafe.address}</div>` : '';
+      const cmtHtml = cafe.comment ? `<div class="comment">"${cafe.comment}"</div>` : '';
+      marker.bindPopup(`
+        <div class="cafe-popup">
+          <h3>${cafe.name}</h3>
+          ${addrHtml}
+          ${cmtHtml}
+          <div class="popup-actions">
+            <button class="btn-edit" onclick="startEdit(${i})">編集</button>
+            <button class="btn-delete" onclick="deleteCafe(${i})">削除</button>
+          </div>
+        </div>
+      `, { maxWidth: 280, closeButton: true });
+      markers.push(marker);
+    });
+
+    if (markers.length > 0) {
+      const group = L.featureGroup(markers);
+      map.fitBounds(group.getBounds().pad(0.15));
+    }
+  }
+
+  function reverseGeocode(lat, lng) {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ja`;
+    fetch(url)
+      .then(res => res.json())
+      .then(data => {
+        if (data && data.display_name) {
+          document.getElementById('cafe-address').value = data.display_name;
+        }
+      })
+      .catch(function() {});
+  }
+
+  function startEdit(index) {
+    const cafe = cafes[index];
+    editingIndex = index;
+    document.getElementById('form-title').textContent = 'カフェを編集';
+    document.getElementById('edit-badge').style.display = 'inline';
+    document.getElementById('submit-btn').textContent = '更新';
+    document.getElementById('cancel-edit').style.display = 'block';
+    document.getElementById('cafe-name').value = cafe.name;
+    document.getElementById('cafe-address').value = cafe.address || '';
+    document.getElementById('cafe-lat').value = cafe.lat;
+    document.getElementById('cafe-lng').value = cafe.lng;
+    document.getElementById('cafe-comment').value = cafe.comment || '';
+  }
+
+  function cancelEdit() {
+    editingIndex = -1;
+    document.getElementById('form-title').textContent = '新しいカフェを登録';
+    document.getElementById('edit-badge').style.display = 'none';
+    document.getElementById('submit-btn').textContent = '登録';
+    document.getElementById('cancel-edit').style.display = 'none';
+    document.getElementById('cafe-form').reset();
+  }
+
+  function deleteCafe(index) {
+    if (!confirm('「' + cafes[index].name + '」を削除しますか？')) return;
+    cafes.splice(index, 1);
+    saveCafes();
+    renderCafes();
+    if (editingIndex === index || editingIndex >= cafes.length) {
+      cancelEdit();
+    }
+  }
+
+  function initMap() {
+    map = L.map('map', { zoomControl: true }).setView([35.6590, 139.6980], 15);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    map.on('click', function(e) {
+      const lat = e.latlng.lat.toFixed(6);
+      const lng = e.latlng.lng.toFixed(6);
+      document.getElementById('cafe-lat').value = lat;
+      document.getElementById('cafe-lng').value = lng;
+      if (editingIndex === -1) {
+        reverseGeocode(lat, lng);
+      }
+    });
+
+    renderCafes();
+  }
+
+  function setupForm() {
+    const form = document.getElementById('cafe-form');
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+
+      const name = document.getElementById('cafe-name').value.trim();
+      const address = document.getElementById('cafe-address').value.trim();
+      const lat = parseFloat(document.getElementById('cafe-lat').value);
+      const lng = parseFloat(document.getElementById('cafe-lng').value);
+      const comment = document.getElementById('cafe-comment').value.trim();
+
+      if (!name || isNaN(lat) || isNaN(lng)) return;
+
+      const data = { name: name, address: address, lat: lat, lng: lng, comment: comment };
+
+      if (editingIndex >= 0) {
+        cafes[editingIndex] = data;
+      } else {
+        cafes.push(data);
+      }
+
+      saveCafes();
+      renderCafes();
+      cancelEdit();
+    });
+
+    document.getElementById('cancel-edit').addEventListener('click', cancelEdit);
+
+    document.getElementById('clear-form').addEventListener('click', function() {
+      if (editingIndex >= 0) {
+        cancelEdit();
+      } else {
+        form.reset();
+      }
+    });
+  }
+
+  loadCafes();
+  initMap();
+  setupForm();
+</script>
+
+</body>
+</html>
