@@ -114,8 +114,31 @@
       flex: 1;
     }
 
+    .form-row-3 {
+      gap: 6px;
+    }
+
     textarea {
       resize: vertical;
+    }
+
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      background: #fff;
+      cursor: pointer;
+      transition: border-color 0.2s;
+      appearance: auto;
+    }
+
+    select:focus {
+      outline: none;
+      border-color: #c9355e;
+      box-shadow: 0 0 0 2px rgba(201, 53, 94, 0.1);
     }
 
     .form-hint {
@@ -188,6 +211,39 @@
       font-style: italic;
     }
 
+    .cafe-popup .info-grid {
+      display: grid;
+      grid-template-columns: 70px 1fr;
+      gap: 3px 8px;
+      font-size: 12px;
+      margin: 6px 0;
+      padding: 6px 0;
+      border-top: 1px solid #f0e0e5;
+      border-bottom: 1px solid #f0e0e5;
+    }
+
+    .cafe-popup .info-label {
+      color: #888;
+    }
+
+    .cafe-popup .info-value {
+      color: #333;
+      font-weight: 500;
+    }
+
+    .cafe-popup .info-value.on {
+      color: #2e7d32;
+    }
+
+    .cafe-popup .info-value.off {
+      color: #999;
+    }
+
+    .cafe-popup .info-value.unknown {
+      color: #bbb;
+      font-style: italic;
+    }
+
     .popup-actions {
       display: flex;
       gap: 6px;
@@ -251,7 +307,7 @@
       #form-panel {
         width: 100%;
         min-width: 100%;
-        max-height: 240px;
+        max-height: 320px;
         border-right: none;
         border-top: 1px solid #e0e0e0;
         padding: 12px 16px;
@@ -320,6 +376,36 @@
         </div>
       </div>
       <div class="form-group">
+        <label for="cafe-hours">営業時間 <span style="font-weight:400;color:#999;">（任意）</span></label>
+        <input type="text" id="cafe-hours" placeholder="例：9:00〜18:00">
+      </div>
+      <div class="form-row form-row-3">
+        <div class="form-group">
+          <label for="cafe-wifi">WiFi</label>
+          <select id="cafe-wifi">
+            <option value="">不明</option>
+            <option value="あり">あり</option>
+            <option value="なし">なし</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="cafe-power">電源</label>
+          <select id="cafe-power">
+            <option value="">不明</option>
+            <option value="あり">あり</option>
+            <option value="なし">なし</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="cafe-parking">駐車場</label>
+          <select id="cafe-parking">
+            <option value="">不明</option>
+            <option value="あり">あり</option>
+            <option value="なし">なし</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
         <label for="cafe-comment">一言コメント <span style="font-weight:400;color:#999;">（任意）</span></label>
         <textarea id="cafe-comment" rows="2" placeholder="例：静かで落ち着く隠れ家的カフェ"></textarea>
       </div>
@@ -334,36 +420,22 @@
   <div id="map"></div>
 </div>
 
-<script>
-  const DEFAULT_CAFES = [
-    { name: "Blue Bottle Coffee 渋谷店", address: "東京都渋谷区宇田川町21-6", lat: 35.6613, lng: 139.6960, comment: "清潔感のあるモダンな空間で味わう一杯のブレンド。" },
-    { name: "FUGLEN TOKYO 渋谷", address: "東京都渋谷区円山町5-18-10", lat: 35.6563, lng: 139.6995, comment: "ノルウェー由来のこだわりコーヒーとリラックスタイム。" },
-    { name: "Starbucks 渋谷スクランブルスクエア店", address: "東京都渋谷区渋谷2-24-12", lat: 35.6581, lng: 139.7017, comment: "展望デッキからの渋谷の景色が楽しめる最上階の店舗。" },
-    { name: "Doutor Coffee 渋谷センター街店", address: "東京都渋谷区宇田川町28-6", lat: 35.6617, lng: 139.6980, comment: "通勤・通学路の途中に寄れる手軽で安心のドトール。" },
-    { name: "Tully's Coffee 渋谷道玄坂店", address: "東京都渋谷区道玄坂1-22-1", lat: 35.6575, lng: 139.6935, comment: "道玄坂の雑踏を忘れられる落ち着いた内装が魅力。" }
-  ];
+<script type="module">
+  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-  const STORAGE_KEY = 'shibuya_cafe_map';
+  const SUPABASE_URL = 'https://xzwvnuteaxzafpjfyqef.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_2PouVTO8XzdI9AcP9z1xKw_gtky_Oyj';
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   let cafes = [];
   let markers = [];
   let map;
-  let editingIndex = -1;
+  let editingId = null;
 
-  function loadCafes() {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) {
-      try {
-        cafes = JSON.parse(stored);
-        if (Array.isArray(cafes) && cafes.length > 0) return;
-      } catch (e) {}
-    }
-    cafes = JSON.parse(JSON.stringify(DEFAULT_CAFES));
-    saveCafes();
-  }
-
-  function saveCafes() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(cafes));
+  async function loadCafes() {
+    const { data, error } = await supabase.from('cafes').select('*').order('id');
+    if (error) { console.error('Supabase error:', error); return; }
+    cafes = data || [];
   }
 
   function renderCafes() {
@@ -378,18 +450,30 @@
       popupAnchor: [0, -34]
     });
 
-    cafes.forEach((cafe, i) => {
+    function statusText(val) {
+      if (val === 'あり') return '<span class="info-value on">あり</span>';
+      if (val === 'なし') return '<span class="info-value off">なし</span>';
+      return '<span class="info-value unknown">不明</span>';
+    }
+
+    cafes.forEach(cafe => {
       const marker = L.marker([cafe.lat, cafe.lng], { icon: cafeIcon }).addTo(map);
       const addrHtml = cafe.address ? `<div class="address">📍 ${cafe.address}</div>` : '';
       const cmtHtml = cafe.comment ? `<div class="comment">"${cafe.comment}"</div>` : '';
+      const hoursHtml = cafe.hours ? `<div class="info-item"><span class="info-label">営業時間</span><span class="info-value">${cafe.hours}</span></div>` : '';
+      const wifiHtml = `<div class="info-item"><span class="info-label">WiFi</span><span class="info-value">${statusText(cafe.wifi)}</span></div>`;
+      const powerHtml = `<div class="info-item"><span class="info-label">電源</span><span class="info-value">${statusText(cafe.power)}</span></div>`;
+      const parkingHtml = `<div class="info-item"><span class="info-label">駐車場</span><span class="info-value">${statusText(cafe.parking)}</span></div>`;
+      const infoHtml = (cafe.hours !== undefined || cafe.wifi !== undefined || cafe.power !== undefined || cafe.parking !== undefined) ? `<div class="info-grid">${hoursHtml}${wifiHtml}${powerHtml}${parkingHtml}</div>` : '';
       marker.bindPopup(`
         <div class="cafe-popup">
           <h3>${cafe.name}</h3>
           ${addrHtml}
+          ${infoHtml}
           ${cmtHtml}
           <div class="popup-actions">
-            <button class="btn-edit" onclick="startEdit(${i})">編集</button>
-            <button class="btn-delete" onclick="deleteCafe(${i})">削除</button>
+            <button class="btn-edit" onclick="window.startEdit(${cafe.id})">編集</button>
+            <button class="btn-delete" onclick="window.deleteCafe(${cafe.id})">削除</button>
           </div>
         </div>
       `, { maxWidth: 280, closeButton: true });
@@ -402,34 +486,38 @@
     }
   }
 
-  function reverseGeocode(lat, lng) {
+  async function reverseGeocode(lat, lng) {
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ja`;
-    fetch(url)
-      .then(res => res.json())
-      .then(data => {
-        if (data && data.display_name) {
-          document.getElementById('cafe-address').value = data.display_name;
-        }
-      })
-      .catch(function() {});
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (data && data.display_name) {
+        document.getElementById('cafe-address').value = data.display_name;
+      }
+    } catch (e) {}
   }
 
-  function startEdit(index) {
-    const cafe = cafes[index];
-    editingIndex = index;
+  window.startEdit = function(id) {
+    const cafe = cafes.find(c => c.id === id);
+    if (!cafe) return;
+    editingId = id;
     document.getElementById('form-title').textContent = 'カフェを編集';
     document.getElementById('edit-badge').style.display = 'inline';
     document.getElementById('submit-btn').textContent = '更新';
     document.getElementById('cancel-edit').style.display = 'block';
     document.getElementById('cafe-name').value = cafe.name;
     document.getElementById('cafe-address').value = cafe.address || '';
+    document.getElementById('cafe-hours').value = cafe.hours || '';
+    document.getElementById('cafe-wifi').value = cafe.wifi || '';
+    document.getElementById('cafe-power').value = cafe.power || '';
+    document.getElementById('cafe-parking').value = cafe.parking || '';
     document.getElementById('cafe-lat').value = cafe.lat;
     document.getElementById('cafe-lng').value = cafe.lng;
     document.getElementById('cafe-comment').value = cafe.comment || '';
-  }
+  };
 
   function cancelEdit() {
-    editingIndex = -1;
+    editingId = null;
     document.getElementById('form-title').textContent = '新しいカフェを登録';
     document.getElementById('edit-badge').style.display = 'none';
     document.getElementById('submit-btn').textContent = '登録';
@@ -437,15 +525,15 @@
     document.getElementById('cafe-form').reset();
   }
 
-  function deleteCafe(index) {
-    if (!confirm('「' + cafes[index].name + '」を削除しますか？')) return;
-    cafes.splice(index, 1);
-    saveCafes();
+  window.deleteCafe = async function(id) {
+    const cafe = cafes.find(c => c.id === id);
+    if (!cafe || !confirm('「' + cafe.name + '」を削除しますか？')) return;
+    const { error } = await supabase.from('cafes').delete().eq('id', id);
+    if (error) { console.error('Delete error:', error); return; }
+    cafes = cafes.filter(c => c.id !== id);
     renderCafes();
-    if (editingIndex === index || editingIndex >= cafes.length) {
-      cancelEdit();
-    }
-  }
+    if (editingId === id) cancelEdit();
+  };
 
   function initMap() {
     map = L.map('map', { zoomControl: true }).setView([35.6590, 139.6980], 15);
@@ -460,7 +548,7 @@
       const lng = e.latlng.lng.toFixed(6);
       document.getElementById('cafe-lat').value = lat;
       document.getElementById('cafe-lng').value = lng;
-      if (editingIndex === -1) {
+      if (!editingId) {
         reverseGeocode(lat, lng);
       }
     });
@@ -471,26 +559,34 @@
   function setupForm() {
     const form = document.getElementById('cafe-form');
 
-    form.addEventListener('submit', function(e) {
+    form.addEventListener('submit', async function(e) {
       e.preventDefault();
 
       const name = document.getElementById('cafe-name').value.trim();
       const address = document.getElementById('cafe-address').value.trim();
+      const hours = document.getElementById('cafe-hours').value.trim();
+      const wifi = document.getElementById('cafe-wifi').value || null;
+      const power = document.getElementById('cafe-power').value || null;
+      const parking = document.getElementById('cafe-parking').value || null;
       const lat = parseFloat(document.getElementById('cafe-lat').value);
       const lng = parseFloat(document.getElementById('cafe-lng').value);
       const comment = document.getElementById('cafe-comment').value.trim();
 
       if (!name || isNaN(lat) || isNaN(lng)) return;
 
-      const data = { name: name, address: address, lat: lat, lng: lng, comment: comment };
+      const cafeData = { name, address, hours, wifi, power, parking, lat, lng, comment };
 
-      if (editingIndex >= 0) {
-        cafes[editingIndex] = data;
+      if (editingId) {
+        const { error } = await supabase.from('cafes').update(cafeData).eq('id', editingId);
+        if (error) { console.error('Update error:', error); return; }
+        const idx = cafes.findIndex(c => c.id === editingId);
+        if (idx >= 0) cafes[idx] = { ...cafes[idx], ...cafeData };
       } else {
-        cafes.push(data);
+        const { data, error } = await supabase.from('cafes').insert(cafeData).select();
+        if (error) { console.error('Insert error:', error); return; }
+        if (data) cafes.push(data[0]);
       }
 
-      saveCafes();
       renderCafes();
       cancelEdit();
     });
@@ -498,7 +594,7 @@
     document.getElementById('cancel-edit').addEventListener('click', cancelEdit);
 
     document.getElementById('clear-form').addEventListener('click', function() {
-      if (editingIndex >= 0) {
+      if (editingId) {
         cancelEdit();
       } else {
         form.reset();
@@ -506,7 +602,7 @@
     });
   }
 
-  loadCafes();
+  await loadCafes();
   initMap();
   setupForm();
 </script>
