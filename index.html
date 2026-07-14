@@ -277,6 +277,125 @@
       color: #fff;
     }
 
+    .cafe-popup .like-section {
+      display: flex;
+      align-items: center;
+      padding: 6px 0;
+      margin-top: 4px;
+    }
+
+    .like-btn {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 20px;
+      padding: 4px 16px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: inherit;
+    }
+
+    .like-btn:hover {
+      background: #fff5f5;
+      border-color: #e8534e;
+    }
+
+    .like-count {
+      font-weight: 600;
+      color: #e8534e;
+    }
+
+    .cafe-popup .comments-section {
+      border-top: 1px solid #f0e0e5;
+      margin-top: 6px;
+      padding-top: 6px;
+    }
+
+    .comments-list {
+      max-height: 130px;
+      overflow-y: auto;
+      margin-bottom: 6px;
+    }
+
+    .comment-item {
+      padding: 5px 0;
+      border-bottom: 1px solid #f5f5f5;
+      font-size: 12px;
+    }
+
+    .comment-item:last-child {
+      border-bottom: none;
+    }
+
+    .comment-item .c-nickname {
+      font-size: 11px;
+      font-weight: 600;
+      color: #c9355e;
+    }
+
+    .comment-item .c-text {
+      margin: 2px 0;
+      color: #333;
+      line-height: 1.4;
+    }
+
+    .comment-item .c-time {
+      font-size: 10px;
+      color: #bbb;
+    }
+
+    .no-comments {
+      font-size: 11px;
+      color: #ccc;
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    .comment-form {
+      display: flex;
+      gap: 4px;
+    }
+
+    .comment-form input {
+      flex: 2;
+      min-width: 60px;
+      padding: 5px 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: inherit;
+    }
+
+    .comment-form textarea {
+      flex: 3;
+      min-width: 100px;
+      padding: 5px 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 11px;
+      font-family: inherit;
+      resize: vertical;
+    }
+
+    .comment-submit {
+      padding: 5px 12px;
+      background: linear-gradient(135deg, #e8534e 0%, #c9355e 100%);
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .comment-submit:hover {
+      opacity: 0.9;
+    }
+
     .leaflet-popup-content-wrapper {
       border-radius: 10px;
       box-shadow: 0 4px 16px rgba(0,0,0,0.18);
@@ -458,25 +577,48 @@
 
     cafes.forEach(cafe => {
       const marker = L.marker([cafe.lat, cafe.lng], { icon: cafeIcon }).addTo(map);
-      const addrHtml = cafe.address ? `<div class="address">📍 ${cafe.address}</div>` : '';
-      const cmtHtml = cafe.comment ? `<div class="comment">"${cafe.comment}"</div>` : '';
-      const hoursHtml = cafe.hours ? `<div class="info-item"><span class="info-label">営業時間</span><span class="info-value">${cafe.hours}</span></div>` : '';
+      const addrHtml = cafe.address ? `<div class="address">📍 ${escHtml(cafe.address)}</div>` : '';
+      const cmtHtml = cafe.comment ? `<div class="comment">"${escHtml(cafe.comment)}"</div>` : '';
+      const hoursHtml = cafe.hours ? `<div class="info-item"><span class="info-label">営業時間</span><span class="info-value">${escHtml(cafe.hours)}</span></div>` : '';
       const wifiHtml = `<div class="info-item"><span class="info-label">WiFi</span><span class="info-value">${statusText(cafe.wifi)}</span></div>`;
       const powerHtml = `<div class="info-item"><span class="info-label">電源</span><span class="info-value">${statusText(cafe.power)}</span></div>`;
       const parkingHtml = `<div class="info-item"><span class="info-label">駐車場</span><span class="info-value">${statusText(cafe.parking)}</span></div>`;
       const infoHtml = (cafe.hours !== undefined || cafe.wifi !== undefined || cafe.power !== undefined || cafe.parking !== undefined) ? `<div class="info-grid">${hoursHtml}${wifiHtml}${powerHtml}${parkingHtml}</div>` : '';
+      const likeCount = cafe.like_count || 0;
       marker.bindPopup(`
         <div class="cafe-popup">
-          <h3>${cafe.name}</h3>
+          <h3>${escHtml(cafe.name)}</h3>
           ${addrHtml}
           ${infoHtml}
           ${cmtHtml}
+          <div class="like-section">
+            <button class="like-btn" onclick="window.handleLike(${cafe.id}, this)">
+              👍 <span class="like-count">${likeCount}</span>
+            </button>
+          </div>
+          <div class="comments-section">
+            <div class="comments-list" data-cafe-id="${cafe.id}">
+              <div class="no-comments">コメントを読み込み中...</div>
+            </div>
+            <div class="comment-form">
+              <input type="text" class="comment-nickname" placeholder="ニックネーム">
+              <textarea class="comment-text" placeholder="コメントを入力" rows="1"></textarea>
+              <button class="comment-submit" onclick="window.handleComment(${cafe.id}, this)">送信</button>
+            </div>
+          </div>
           <div class="popup-actions">
             <button class="btn-edit" onclick="window.startEdit(${cafe.id})">編集</button>
             <button class="btn-delete" onclick="window.deleteCafe(${cafe.id})">削除</button>
           </div>
         </div>
-      `, { maxWidth: 280, closeButton: true });
+      `, { maxWidth: 300, closeButton: true });
+
+      marker.on('popupopen', function() {
+        const el = marker.getPopup().getElement();
+        const list = el.querySelector('.comments-list');
+        if (list) loadComments(parseInt(list.dataset.cafeId), list);
+      });
+
       markers.push(marker);
     });
 
@@ -485,6 +627,51 @@
       map.fitBounds(group.getBounds().pad(0.15));
     }
   }
+
+  function escHtml(str) {
+    const d = document.createElement('div');
+    d.textContent = str || '';
+    return d.innerHTML;
+  }
+
+  async function loadComments(cafeId, containerEl) {
+    const { data, error } = await supabase.from('comments').select('*').eq('cafe_id', cafeId).order('created_at', { ascending: false });
+    if (error) { containerEl.innerHTML = '<div class="no-comments">エラーが発生しました</div>'; return; }
+    if (!data || data.length === 0) {
+      containerEl.innerHTML = '<div class="no-comments">まだコメントはありません</div>';
+      return;
+    }
+    containerEl.innerHTML = data.map(function(c) {
+      return '<div class="comment-item">' +
+        '<div class="c-nickname">' + escHtml(c.nickname) + '</div>' +
+        '<div class="c-text">' + escHtml(c.text) + '</div>' +
+        '<div class="c-time">' + new Date(c.created_at).toLocaleString('ja-JP') + '</div>' +
+        '</div>';
+    }).join('');
+  }
+
+  window.handleLike = async function(cafeId, btn) {
+    const countSpan = btn.querySelector('.like-count');
+    const current = parseInt(countSpan.textContent) || 0;
+    const { error } = await supabase.from('cafes').update({ like_count: current + 1 }).eq('id', cafeId);
+    if (error) { console.error('Like error:', error); return; }
+    countSpan.textContent = current + 1;
+    const cafe = cafes.find(function(c) { return c.id === cafeId; });
+    if (cafe) cafe.like_count = current + 1;
+  };
+
+  window.handleComment = async function(cafeId, btn) {
+    const popup = btn.closest('.cafe-popup');
+    const nickname = popup.querySelector('.comment-nickname').value.trim();
+    const text = popup.querySelector('.comment-text').value.trim();
+    if (!nickname || !text) return;
+    const { error } = await supabase.from('comments').insert({ cafe_id: cafeId, nickname: nickname, text: text });
+    if (error) { console.error('Comment error:', error); return; }
+    popup.querySelector('.comment-nickname').value = '';
+    popup.querySelector('.comment-text').value = '';
+    const list = popup.querySelector('.comments-list');
+    if (list) await loadComments(cafeId, list);
+  };
 
   async function reverseGeocode(lat, lng) {
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=ja`;
